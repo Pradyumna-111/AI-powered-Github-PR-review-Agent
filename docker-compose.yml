@@ -1,0 +1,44 @@
+version: '3.8'
+
+services:
+  webhook-service:
+    build:
+      context: ./webhook-service
+    ports:
+      - "8000:8000"
+    environment:
+      - REDIS_URL=${REDIS_URL:-redis://redis:6379}
+      - GITHUB_WEBHOOK_SECRET=${GITHUB_WEBHOOK_SECRET}
+    depends_on:
+      - redis
+
+  worker-service:
+    build:
+      context: ./worker-service
+    deploy:
+      replicas: 2
+    environment:
+      - GOOGLE_API_KEY=${GOOGLE_API_KEY}
+      - GITHUB_TOKEN=${GITHUB_TOKEN}
+      - REDIS_URL=${REDIS_URL:-redis://redis:6379}
+      - POSTGRES_DSN=${POSTGRES_DSN:-postgresql+asyncpg://user:pass@postgres:5432/reviews}
+      - MAX_DIFF_LINES=${MAX_DIFF_LINES:-500}
+    depends_on:
+      - redis
+      - postgres
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      - POSTGRES_USER=user
+      - POSTGRES_PASSWORD=pass
+      - POSTGRES_DB=reviews
+    ports:
+      - "5432:5432"
+    volumes:
+      - ./postgres/init.sql:/docker-entrypoint-initdb.d/init.sql
